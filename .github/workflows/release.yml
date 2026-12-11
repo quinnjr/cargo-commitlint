@@ -5,6 +5,8 @@ on:
     tags:
       - 'v*'
 
+permissions: {}
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -12,6 +14,8 @@ jobs:
   release:
     name: Release
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       # One platform failing should not cancel the binaries for the others.
       fail-fast: false
@@ -32,10 +36,12 @@ jobs:
             artifact_name: cargo-commitlint-macos-x86_64
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
           # The matrix cross-compiles, and macos-latest is arm64, so the
@@ -43,18 +49,8 @@ jobs:
           # fails with "can't find crate for `core`".
           targets: ${{ matrix.target }}
 
-      - name: Cache cargo registry
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-
+      # No build cache on purpose: this workflow runs on release tags, and a
+      # restored target/ from another run must not influence what ships.
 
       - name: Build release binary
         run: cargo build --release --target ${{ matrix.target }}
@@ -76,7 +72,7 @@ jobs:
           Compress-Archive -Path target/${{ matrix.target }}/release/cargo-commitlint.exe -DestinationPath ${{ matrix.artifact_name }}.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: ${{ matrix.artifact_name }}
           path: |
@@ -84,30 +80,25 @@ jobs:
             ${{ matrix.artifact_name }}.zip
           if-no-files-found: error
 
-      # Skipped unless a CRATES_IO_TOKEN secret is configured; without one this
-      # ran `cargo publish --token ""` and failed the release. Publishing by hand
-      # from a machine with credentials is the fallback.
-      - name: Publish to crates.io
-        if: matrix.os == 'ubuntu-latest' && env.CARGO_REGISTRY_TOKEN != ''
-        run: cargo publish
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
-
   create-release:
     name: Create GitHub Release
     needs: release
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           merge-multiple: true
 
       - name: Create Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           files: |
             cargo-commitlint-linux-x86_64.tar.gz
@@ -120,3 +111,78 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+
+  # Publishes to crates.io with Trusted Publishing (OIDC). No registry token
+  # is stored anywhere: the job asks GitHub for an OIDC token, and crates.io
+  # exchanges it for a publish token that lives about 30 minutes and is revoked
+  # when the job ends. crates.io accepts it only from this repo, this workflow
+  # file and the `crates-io` environment, as set in the crate's Trusted
+  # Publishing settings on crates.io.
+  #
+  # The job refuses a tag that does not match Cargo.toml's version or is not
+  # on main, and skips publishing if the version is already on crates.io.
+  publish:
+    name: Publish to crates.io
+    needs: release
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so the tag can be checked against main.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+      # No build cache here on purpose: a restored target/ from another run
+      # must not be able to influence what gets published.
+
+      - name: Check the tag against Cargo.toml and main
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          name=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].name')
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          if [ "$name" != "cargo-commitlint" ]; then
+            echo "::error::Cargo.toml names $name, expected cargo-commitlint"
+            exit 1
+          fi
+          if [ "${TAG#v}" != "$version" ]; then
+            echo "::error::Tag $TAG does not match Cargo.toml version $version"
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $TAG is not on main"
+            exit 1
+          fi
+          # A re-run after a successful publish must not fail on "already exists".
+          status=$(curl -sS -o /dev/null -w '%{http_code}' \
+            -A 'cargo-commitlint-release-workflow (+https://github.com/quinnjr/cargo-commitlint)' \
+            "https://crates.io/api/v1/crates/$name/$version")
+          if [ "$status" = "200" ]; then
+            echo "::notice::$name $version is already on crates.io; nothing to publish"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          elif [ "$status" = "404" ]; then
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::crates.io answered HTTP $status for $name $version"
+            exit 1
+          fi
+
+      - name: Authenticate with crates.io
+        if: steps.version.outputs.published == 'false'
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      - name: Publish
+        if: steps.version.outputs.published == 'false'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked
