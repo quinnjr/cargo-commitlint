@@ -9,7 +9,6 @@ authors = ["Joseph R. Quinn"]
 description = "A Rust-based commit message linter following Conventional Commits specification, compatible with commitlint"
 license = "MIT"
 repository = "https://github.com/quinnjr/cargo-commitlint"
-homepage = "https://quinnjr.github.io/cargo-commitlint"
 documentation = "https://quinnjr.github.io/cargo-commitlint"
 readme = "README.md"
 keywords = [
@@ -46,18 +45,16 @@ clap = { version = "4.5", features = ["derive"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 toml = "0.9"
-serde_yaml = "0.9"
+# serde_yaml is deprecated and pulls in the unmaintained unsafe-libyaml
+# (RUSTSEC-2024-0449); serde_norway is the maintained drop-in fork.
+serde_norway = "0.9"
 regex = "1.10"
 anyhow = "1.0"
-thiserror = "2.0"
-dirs = "6.0"
 which = "8.0"
 colored = "3.0"
 # Local-only repository access (revwalk/find_commit); default features pull in
 # libssh2 and OpenSSL for network transports this tool never uses.
 git2 = { version = "0.21", default-features = false }
-glob = "0.3"
-unicode-segmentation = "1.12"
 
 [dev-dependencies]
 tempfile = "3.14"
