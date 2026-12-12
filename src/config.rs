@@ -226,7 +226,7 @@ impl Config {
                 .with_context(|| format!("Failed to parse TOML config: {}", path.display()))?,
             ConfigFormat::Json => serde_json::from_str(&content)
                 .with_context(|| format!("Failed to parse JSON config: {}", path.display()))?,
-            ConfigFormat::Yaml => serde_yaml::from_str(&content)
+            ConfigFormat::Yaml => serde_norway::from_str(&content)
                 .with_context(|| format!("Failed to parse YAML config: {}", path.display()))?,
         };
 
