@@ -4,7 +4,7 @@ version = "2.1.0"
 edition = "2021"
 # Effective floor already imposed by dependencies (colored 1.80, clap 1.74);
 # std::io::IsTerminal needs 1.70, so it does not raise this.
-rust-version = "1.80"
+rust-version = "1.87"
 authors = ["Joseph R. Quinn"]
 description = "A Rust-based commit message linter following Conventional Commits specification, compatible with commitlint"
 license = "MIT"
@@ -54,7 +54,7 @@ which = "8.0"
 colored = "3.0"
 # Local-only repository access (revwalk/find_commit); default features pull in
 # libssh2 and OpenSSL for network transports this tool never uses.
-git2 = { version = "0.21", default-features = false }
+git2 = { version = "0.22", default-features = false }
 
 [dev-dependencies]
 tempfile = "3.14"
