@@ -116,3 +116,36 @@ jobs:
           name: documentation
           path: target/doc/
 
+  docs-site:
+    # docs.yml builds the site only after a push. This job also covers pull
+    # requests, so an Angular update is checked before it is merged.
+    name: Docs Site
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./docs
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: docs/package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          cache-dependency-path: docs/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: pnpm run test --watch=false
+
+      - name: Build
+        run: pnpm run build
