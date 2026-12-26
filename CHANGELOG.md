@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- Upgraded `git2` from 0.21 to 0.22 (libgit2 2.0) to clear RUSTSEC-2026-0706,
+  which failed `cargo audit` in CI. `git2` 0.22 declares Rust 1.87, so
+  `rust-version` is raised from 1.80 to 1.87; dependencies already required
+  1.85.
+
 ## [2.1.0] - 2026-07-27
 
 ### Changed
