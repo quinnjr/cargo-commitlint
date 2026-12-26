@@ -145,7 +145,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Test
-        run: pnpm test --watch=false
+        run: pnpm run test --watch=false
 
       - name: Build
         run: pnpm run build
