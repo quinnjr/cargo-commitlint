@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-29
+
+### Changed
+
+- Replaced the deprecated `serde_yaml` with `serde_norway`, a maintained fork, for YAML configuration files, and updated `toml` to 1.2.
+- Dropped the unused `thiserror`, `dirs`, `glob` and `unicode-segmentation` dependencies.
+
 ### Security
 
 - Upgraded `git2` from 0.21 to 0.22 (libgit2 2.0) to clear RUSTSEC-2026-0706,
@@ -225,6 +232,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+[2.2.0]: https://github.com/quinnjr/cargo-commitlint/releases/tag/v2.2.0
 [2.1.0]: https://github.com/quinnjr/cargo-commitlint/releases/tag/v2.1.0
 [2.0.0]: https://github.com/quinnjr/cargo-commitlint/releases/tag/v2.0.0
 [1.0.0]: https://github.com/quinnjr/cargo-commitlint/releases/tag/v1.0.0
