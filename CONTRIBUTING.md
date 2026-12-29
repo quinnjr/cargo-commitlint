@@ -195,8 +195,8 @@ Releases are managed by maintainers. The process includes:
 
 1. Version bump in `Cargo.toml`
 2. Update `CHANGELOG.md`
-3. Create git tag
-4. GitHub Actions handles the release
+3. Merge the release branch into `main` and push the tag `v<version>` on it
+4. GitHub Actions handles the release: it builds the binaries, creates the GitHub release, and publishes to crates.io with Trusted Publishing (OIDC), so no registry token is stored anywhere. The publish job refuses a tag that doesn't match `Cargo.toml`'s version or isn't on `main`.
 
 ## License
 
